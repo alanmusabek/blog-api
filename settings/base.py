@@ -9,13 +9,14 @@ https://docs.djangoproject.com/en/6.1/topics/settings/
 For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
-
+from datetime import timedelta
 from pathlib import Path
 
 from django.http import HttpRequest
 from django.urls import reverse, reverse_lazy
 
-from settings.conf import ENV_ID, SECRET_KEY as ENV_SECRET_KEY
+from settings.conf import REDIS_URL
+from settings.conf import SECRET_KEY as ENV_SECRET_KEY
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -25,30 +26,46 @@ SECRET_KEY = ENV_SECRET_KEY
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-ghm1sjf12z!=c4wk5$m*fi$+((k8@xktk$(c-kbjxw2wx=cjti'
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
 ALLOWED_HOSTS = []
 
+# JWT
+ACCESS_TOKEN_LIFETIME = timedelta(minutes=15)
+REFRESH_TOKEN_LIFETIME = timedelta(days=1)
 
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ),
+    "DEFAULT_PERMISSION_CLASSES": (
+        "rest_framework.permissions.IsAuthenticated",
+    ),
+}
+
+SIMPLE_JWT = {
+ "ACCESS_TOKEN_LIFETIME": ACCESS_TOKEN_LIFETIME,
+ "REFRESH_TOKEN_LIFETIME": REFRESH_TOKEN_LIFETIME,
+ "AUTH_HEADER_TYPES": ("Bearer",),
+}
 # Application definition
 
 INSTALLED_APPS = [
     "unfold",  # before django.contrib.admin
     "unfold.contrib.filters",  # optional, if special filters are needed
     "unfold.contrib.forms",  # optional, if special form elements are needed
-
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
     'apps.auths.apps.AuthsConfig',
     'apps.blog.apps.BlogConfig'
+
 ]
 AUTH_USER_MODEL = 'auths.User'
 MIDDLEWARE = [
@@ -77,6 +94,7 @@ TEMPLATES = [
         },
     },
 ]
+
 
 def published_posts_link(request: HttpRequest) -> str:
     return reverse("admin:blog_post_changelist") + "?status__exact=published"
@@ -160,7 +178,14 @@ UNFOLD = {
 }
 WSGI_APPLICATION = 'settings.wsgi.application'
 
-
+CACHES = {
+    "default":
+    {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": REDIS_URL,
+    }
+}
+CELERY_BROKER_URL = REDIS_URL
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
@@ -211,9 +236,4 @@ STATIC_URL = 'static/'
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+DEFAULT_FROM_EMAIL = "noreply@blog.local"
